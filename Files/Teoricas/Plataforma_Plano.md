@@ -22,6 +22,8 @@ O Scope document é **um só documento que cresce**: cada entrega do Moodle rece
 
 Decidido a 19/11: a entrega final passa para **qua 02/12** e os testes Beta, nos dois sentidos, são na aula desse dia; a **aula de 25/11 é para continuar o desenvolvimento**. Nada disto entra em documentos (a secção 10 do Scope já diz que os resultados do Beta não entram).
 
+**Folha do moderador (30/11):** `Plataforma_Beta_Registo.html` (abre no browser do portátil, sem servidor): escolher a plataforma (a nossa / a do Grupo 2), checklist de antes, um separador por testador, teste dos 5 segundos, cronómetro por tarefa (Iniciar → Concluída ou Ajuda / desistiu; > 3 min não conta), cores (1–5) e SUS com a nota calculada, notas, resumo por critério (EC6, UF1, UF2, EL4, UF3) e «Exportar CSV». As tarefas do Grupo 2 escrevem-se em «Tarefas desta plataforma». Os dados ficam só nesse browser: exportar o CSV no fim. O Beta faz-se na aula, durante a apresentação; o Bruno verifica a folha na aula.
+
 **O Grupo 2 testa a nossa plataforma** (o plano está na secção 10 do Scope v3):
 - Link: https://soft-licorice-ef7571.netlify.app/ (o teste começa na página inicial).
 - Um de nós é o moderador: lê as tarefas, cronometra e aponta (concluída sem ajuda? segundos). Uma tarefa não conta se pedirem ajuda ou passarem dos 3 min.

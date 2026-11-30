@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registo do teste Beta</title>
+<!-- Folha do moderador para os testes Beta de 02/12 (aula). Abre no browser, sem servidor.
+     Os dados ficam só neste browser (localStorage): no fim, «Exportar CSV». -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root { --areia:#F5F1E8; --texto:#1E2A3A; --azul:#3A6EA5; --ambar:#A8600F; --linha:#E2DACA; --certo:#2E7D32; --errado:#B3261E;
+  --fonte:"Atkinson Hyperlegible","Segoe UI",Roboto,Arial,sans-serif; color-scheme:light; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--areia); color:var(--texto); font:17px/1.5 var(--fonte); }
+main { max-width:980px; margin:0 auto; padding:16px; }
+h1 { font-size:28px; margin:8px 0 4px; } h2 { font-size:21px; margin:0 0 12px; } h3 { font-size:18px; margin:16px 0 8px; }
+section { background:#fff; border:1px solid var(--linha); border-radius:10px; padding:16px; margin:16px 0; }
+button, select, input[type=text] { font:inherit; min-height:44px; border-radius:8px; border:1px solid var(--linha); padding:6px 12px; background:#fff; color:var(--texto); }
+button { cursor:pointer; } button.pri { background:var(--azul); color:#fff; border-color:var(--azul); }
+button.ok { background:var(--certo); color:#fff; border-color:var(--certo); } button.ko { background:var(--errado); color:#fff; border-color:var(--errado); }
+.linha { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.tabs button[aria-pressed=true] { background:var(--texto); color:#fff; }
+.tarefa { border-top:1px solid var(--linha); padding:10px 0; display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; }
+.tempo { font-variant-numeric:tabular-nums; font-weight:700; min-width:90px; text-align:right; }
+.estado-ok { color:var(--certo); font-weight:700; } .estado-ko { color:var(--errado); font-weight:700; }
+table { border-collapse:collapse; width:100%; } td, th { border-bottom:1px solid var(--linha); padding:6px 8px; text-align:left; vertical-align:top; }
+.escala { display:flex; gap:4px; } .escala label { display:flex; flex-direction:column; align-items:center; font-size:14px; min-width:36px; }
+.escala input { width:22px; height:22px; }
+.sus td:first-child { width:60%; }
+.grande { font-size:24px; font-weight:700; }
+.nota { color:#4A5668; font-size:15px; }
+textarea { font:inherit; width:100%; min-height:70px; border:1px solid var(--linha); border-radius:8px; padding:8px; }
+@media (max-width:640px) { .tarefa { grid-template-columns:1fr; } .sus td:first-child { width:auto; } }
+@media print { button, .tabs, #exportar { display:none; } section { break-inside:avoid; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Registo do teste Beta · 02/12</h1>
+<p class="nota">Moderador: lê cada tarefa em voz alta, carrega em «Iniciar» e depois em «Concluída» ou «Ajuda / desistiu». Uma tarefa não conta se a pessoa pedir ajuda ou passar dos 3 min. O inquérito (cores + SUS) pode ser o próprio testador a preencher aqui.</p>
+
+<section>
+  <div class="linha">
+    <label for="plat"><b>Plataforma testada:</b></label>
+    <select id="plat">
+      <option value="g1">A nossa (o Grupo 2 testa)</option>
+      <option value="g2">A do Grupo 2 (nós testamos)</option>
+    </select>
+  </div>
+  <p id="link" class="nota"></p>
+  <details id="cfg"><summary>Tarefas desta plataforma (editar)</summary>
+    <p class="nota">Uma tarefa por linha. Para a plataforma do Grupo 2, escrever aqui as tarefas que eles indicarem.</p>
+    <textarea id="tarefasTxt"></textarea>
+    <div class="linha"><button id="guardarTarefas">Guardar tarefas</button></div>
+  </details>
+</section>
+
+<section id="antes">
+  <h2>Antes do teste</h2>
+  <div id="checklist"></div>
+</section>
+
+<section>
+  <h2>Testadores</h2>
+  <div class="linha tabs" id="tabs"></div>
+  <div class="linha" style="margin-top:8px">
+    <input type="text" id="novoNome" placeholder="Nome ou T1, T2…" aria-label="Nome do testador">
+    <button class="pri" id="adicionar">Adicionar testador</button>
+  </div>
+</section>
+
+<section id="ficha" hidden></section>
+
+<section>
+  <h2>Resumo</h2>
+  <div id="resumo"></div>
+  <div class="linha" style="margin-top:12px">
+    <button class="pri" id="exportar">Exportar CSV</button>
+    <button id="limpar">Apagar os dados desta plataforma</button>
+  </div>
+</section>
+</main>
+
+<script>
+const LIMITE = 180; // s: passa disto → não conta
+const SUS = ["Acho que gostaria de utilizar este produto com frequência.",
+  "Considerei o produto mais complexo do que necessário.",
+  "Achei o produto fácil de utilizar.",
+  "Acho que necessitaria de ajuda de um técnico para conseguir utilizar este produto.",
+  "Considerei que as várias funcionalidades deste produto estavam bem integradas.",
+  "Achei que este produto tinha muitas inconsistências.",
+  "Suponho que a maioria das pessoas aprenderia a utilizar rapidamente este produto.",
+  "Considerei o produto muito complicado de utilizar.",
+  "Senti-me muito confiante a utilizar este produto.",
+  "Tive que aprender muito antes de conseguir lidar com este produto."];
+const PADRAO = {
+  g1: { link: "https://soft-licorice-ef7571.netlify.app/",
+        cinco: ["Página inicial", "Lição 2"],
+        tarefas: ["A partir da página inicial, abrir a Lição 2.",
+                  "Na visita 3D, encontrar uma etiqueta laranja (de quem cuida) e dizer o que diz.",
+                  "Responder ao quiz da lição até ao fim e ler a explicação.",
+                  "Descarregar a checklist do kit."],
+        antes: ["Site abre no portátil e no telemóvel", "«Casa D. Rosa» ativa e «Não listada» (a tarefa 2 depende dela)",
+                "«Sala do Rodrigo» ativa e «Não listada»", "Moderador escolhido", "Começar cada testador na página inicial"] },
+  g2: { link: "", cinco: [], tarefas: [], antes: ["Pedir ao Grupo 2 o link, as tarefas e o inquérito", "Escrever as tarefas deles em «Tarefas desta plataforma»"] }
+};
+
+// SUS: ímpares = r − 1, pares = 5 − r, soma × 2,5
+function sus(r) {
+  if (r.length !== 10 || r.some(v => !v)) return null;
+  return r.reduce((s, v, i) => s + (i % 2 === 0 ? v - 1 : 5 - v), 0) * 2.5;
+}
+console.assert(sus([5,2,5,1,5,1,5,1,5,1]) === 97.5, "SUS: o Alfa dava 97,5");
+console.assert(sus([3,3,3,3,3,3,3,3,3,3]) === 50 && sus([5,5,5]) === null, "SUS");
+
+let plat = "g1", atual = null, relogio = null;
+const $ = id => document.getElementById(id);
+const chave = () => "beta-" + plat;
+function ler() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(chave())); } catch (e) {}
+  return d || { tarefas: PADRAO[plat].tarefas.slice(), feito: {}, testadores: [] };
+}
+let D = ler();
+function guardar() { try { localStorage.setItem(chave(), JSON.stringify(D)); } catch (e) {} }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" })[c]);
+const fmt = s => s == null ? "—" : (Math.round(s * 10) / 10).toLocaleString("pt-PT") + " s";
+const num = v => v == null ? "—" : (Math.round(v * 10) / 10).toLocaleString("pt-PT");
+const media = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+
+function novoTestador(nome) {
+  return { nome, cinco: PADRAO[plat].cinco.map(() => null), tarefas: D.tarefas.map(() => ({})), cores: null, sus: Array(10).fill(null), notas: "" };
+}
+// resultado de uma tarefa: true = concluída sem ajuda e ≤ 3 min
+const conta = t => t.fim === "ok" && t.seg <= LIMITE;
+
+function desenhar() {
+  const P = PADRAO[plat];
+  $("link").innerHTML = P.link ? `Link: <a href="${P.link}" target="_blank" rel="noopener">${P.link}</a>` : "Link: pedir ao Grupo 2.";
+  $("tarefasTxt").value = D.tarefas.join("\n");
+  $("checklist").innerHTML = P.antes.map((a, i) =>
+    `<label class="linha" style="min-height:36px"><input type="checkbox" data-antes="${i}" ${D.feito[i] ? "checked" : ""}> ${esc(a)}</label>`).join("");
+  $("tabs").innerHTML = D.testadores.map((t, i) =>
+    `<button data-tab="${i}" aria-pressed="${i === atual}">${esc(t.nome)}</button>`).join("") || '<span class="nota">Ainda não há testadores.</span>';
+  desenharFicha(); desenharResumo();
+}
+
+function desenharFicha() {
+  const f = $("ficha"), t = D.testadores[atual];
+  if (!t) { f.hidden = true; return; }
+  f.hidden = false;
+  const P = PADRAO[plat];
+  let h = `<h2>${esc(t.nome)}</h2>`;
+  if (P.cinco.length) {
+    h += `<h3>Teste dos 5 segundos</h3><p class="nota">Mostrar a página 5 s e perguntar «Para que serve esta página?».</p>`;
+    h += P.cinco.map((p, i) => `<div class="linha">${esc(p)}:
+      <button data-cinco="${i}" data-v="1" class="${t.cinco[i] === true ? "ok" : ""}">Percebeu</button>
+      <button data-cinco="${i}" data-v="0" class="${t.cinco[i] === false ? "ko" : ""}">Não percebeu</button></div>`).join("");
+  }
+  h += `<h3>Tarefas</h3>`;
+  h += D.tarefas.map((txt, i) => {
+    const r = t.tarefas[i] || {};
+    const est = r.fim ? (conta(r) ? `<span class="estado-ok">Concluída · ${fmt(r.seg)}</span>`
+                                  : `<span class="estado-ko">Não conta · ${r.fim === "ok" ? "passou dos 3 min" : "ajuda / desistiu"}${r.seg != null ? " · " + fmt(r.seg) : ""}</span>`) : "";
+    const botoes = r.inicio && !r.fim
+      ? `<span class="tempo" data-relogio="${i}">0 s</span><button class="ok" data-fim="${i}" data-v="ok">Concluída</button><button class="ko" data-fim="${i}" data-v="ajuda">Ajuda / desistiu</button>`
+      : `<button class="pri" data-iniciar="${i}">${r.fim ? "Repetir" : "Iniciar"}</button>`;
+    return `<div class="tarefa"><div><b>Tarefa ${i + 1}.</b> ${esc(txt)}<br>${est}</div><div class="linha">${botoes}</div></div>`;
+  }).join("");
+  h += `<h3>Inquérito (1 a 5)</h3><table class="sus"><tbody>`;
+  const linha = (rot, nome, val, a, b) => `<tr><td>${rot}</td><td><div class="escala" role="radiogroup" aria-label="${esc(rot)}">` +
+    [1,2,3,4,5].map(v => `<label><input type="radio" name="${nome}" value="${v}" ${val === v ? "checked" : ""}>${v}</label>`).join("") +
+    `</div><span class="nota">1 = ${a} · 5 = ${b}</span></td></tr>`;
+  if (plat === "g1") h += linha("As cores e as imagens são calmas e adequadas a quem cuida numa crise?", "cores", t.cores, "nada", "totalmente");
+  h += SUS.map((s, i) => linha(`${i + 1}. ${s}`, "sus" + i, t.sus[i], "discordo totalmente", "concordo totalmente")).join("");
+  const s = sus(t.sus);
+  h += `</tbody></table><p>SUS: <span class="grande">${s == null ? "por completar" : num(s)}</span></p>`;
+  h += `<h3>Notas (o que disse, onde hesitou)</h3><textarea id="notas">${esc(t.notas)}</textarea>`;
+  h += `<div class="linha" style="margin-top:8px"><button id="remover">Remover este testador</button></div>`;
+  f.innerHTML = h;
+}
+
+function desenharResumo() {
+  const T = D.testadores, n = T.length;
+  if (!n) { $("resumo").innerHTML = '<p class="nota">Sem dados.</p>'; return; }
+  let h = `<table><thead><tr><th>Medida</th><th>Resultado (${n} testador${n > 1 ? "es" : ""})</th><th>Critério</th></tr></thead><tbody>`;
+  const P = PADRAO[plat];
+  if (P.cinco.length) {
+    const r = T.flatMap(t => t.cinco).filter(v => v != null);
+    h += `<tr><td>Teste dos 5 segundos</td><td>${r.length ? Math.round(100 * r.filter(Boolean).length / r.length) + " % percebeu (" + r.length + " respostas)" : "—"}</td><td>EC6</td></tr>`;
+  }
+  D.tarefas.forEach((txt, i) => {
+    const feitas = T.map(t => t.tarefas[i] || {}).filter(r => r.fim);
+    const ok = feitas.filter(conta);
+    h += `<tr><td>Tarefa ${i + 1} · ${esc(txt)}</td><td>${feitas.length ? `${ok.length}/${feitas.length} sem ajuda · média ${fmt(media(ok.map(r => r.seg)))}` : "—"}</td><td>UF1, UF2</td></tr>`;
+  });
+  if (plat === "g1") {
+    const c = T.map(t => t.cores).filter(v => v != null);
+    h += `<tr><td>Cores e imagens adequadas</td><td>${c.length ? "média " + num(media(c)) + " (" + c.join(", ") + ")" : "—"}</td><td>EL4</td></tr>`;
+  }
+  const s = T.map(t => sus(t.sus)).filter(v => v != null);
+  h += `<tr><td>SUS</td><td>${s.length ? "média " + num(media(s)) + " (" + s.map(num).join(" · ") + ")" : "—"}</td><td>UF3</td></tr>`;
+  $("resumo").innerHTML = h + "</tbody></table>";
+}
+
+function tique() {
+  const t = D.testadores[atual]; if (!t) return;
+  document.querySelectorAll("[data-relogio]").forEach(el => {
+    const r = t.tarefas[+el.dataset.relogio];
+    const s = Math.floor((Date.now() - r.inicio) / 1000);
+    el.textContent = s + " s"; el.style.color = s > LIMITE ? "var(--errado)" : "";
+  });
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const t = D.testadores[atual], d = b.dataset;
+  if (d.tab != null) { atual = +d.tab; }
+  else if (b.id === "adicionar") {
+    const nome = $("novoNome").value.trim() || "T" + (D.testadores.length + 1);
+    D.testadores.push(novoTestador(nome)); atual = D.testadores.length - 1; $("novoNome").value = "";
+  }
+  else if (d.cinco != null) { t.cinco[+d.cinco] = d.v === "1"; }
+  else if (d.iniciar != null) { t.tarefas[+d.iniciar] = { inicio: Date.now() }; }
+  else if (d.fim != null) { const r = t.tarefas[+d.fim]; r.seg = (Date.now() - r.inicio) / 1000; r.fim = d.v; }
+  else if (b.id === "remover") { if (!confirm("Remover " + t.nome + "?")) return; D.testadores.splice(atual, 1); atual = null; }
+  else if (b.id === "guardarTarefas") {
+    D.tarefas = $("tarefasTxt").value.split("\n").map(s => s.trim()).filter(Boolean);
+    D.testadores.forEach(x => { while (x.tarefas.length < D.tarefas.length) x.tarefas.push({}); });
+  }
+  else if (b.id === "limpar") { if (!confirm("Apagar todos os dados desta plataforma? Exporte o CSV primeiro.")) return; D = { tarefas: PADRAO[plat].tarefas.slice(), feito: {}, testadores: [] }; atual = null; }
+  else if (b.id === "exportar") { exportar(); return; }
+  else return;
+  guardar(); desenhar();
+});
+
+document.addEventListener("change", e => {
+  const el = e.target, t = D.testadores[atual];
+  if (el.id === "plat") { plat = el.value; D = ler(); atual = null; desenhar(); return; }
+  if (el.dataset.antes != null) D.feito[el.dataset.antes] = el.checked;
+  else if (el.name === "cores") t.cores = +el.value;
+  else if (el.name && el.name.startsWith("sus")) t.sus[+el.name.slice(3)] = +el.value;
+  else return;
+  guardar(); desenharFicha(); desenharResumo();
+});
+document.addEventListener("input", e => { if (e.target.id === "notas") { D.testadores[atual].notas = e.target.value; guardar(); } });
+
+function exportar() {
+  const P = PADRAO[plat], q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const cab = ["Testador", ...P.cinco.map(p => "5 s · " + p),
+    ...D.tarefas.flatMap((_, i) => [`T${i + 1} concluída sem ajuda`, `T${i + 1} segundos`]),
+    ...(plat === "g1" ? ["Cores (1-5)"] : []), ...SUS.map((_, i) => "SUS " + (i + 1)), "SUS (0-100)", "Notas"];
+  const linhas = D.testadores.map(t => [t.nome, ...t.cinco.map(v => v == null ? "" : v ? "sim" : "não"),
+    ...D.tarefas.flatMap((_, i) => { const r = t.tarefas[i] || {}; return [r.fim ? (conta(r) ? "sim" : "não") : "", r.seg == null ? "" : Math.round(r.seg)]; }),
+    ...(plat === "g1" ? [t.cores] : []), ...t.sus, sus(t.sus), t.notas]);
+  const csv = "﻿" + [cab, ...linhas].map(l => l.map(q).join(";")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.download = `Beta_${plat === "g1" ? "NossaPlataforma" : "Grupo2"}_02-12.csv`;
+  a.click();
+}
+
+setInterval(tique, 500);
+desenhar();
+</script>
+</body>
+</html>
