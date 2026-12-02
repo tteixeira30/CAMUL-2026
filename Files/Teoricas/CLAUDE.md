@@ -18,6 +18,7 @@ Carrega só ao trabalhar nesta pasta; o resto do contexto está no `CLAUDE.md` d
 
 - `ComposicaoVisual_QEF_Avaliacao_Grupo2.xlsx` (era `QEF_Visual_Composition.xlsx`): QEF da professora (3 dimensões, 9 fatores, 24 critérios, pesos dados) para avaliar a página do Grupo 2 (https://camul-composicao-visual-g2.netlify.app). Só se preenche a coluna J (%, escala 0/25/50/75/100 das folhas de cada dimensão); a coluna K tem a justificação, acrescentada por nós.
 - Preenchido a 05/11: q ≈ 0,69. Avatares só num vídeo à parte, depois da apresentação, e faltou um (TA1 = TA2 = 25); TP1 = 75 e TP2 = 75, confirmados por quem viu a apresentação.
+- **Plataforma do Grupo 2 (02/12):** `Plataforma_QEF_Avaliacao_Grupo2.xlsx`, QEF da professora (`Exemplos/QEF_Final_MOOC_Portfolio 26-27.xlsx`: Funcionalidade, Eficiência, Adaptabilidade, 58 critérios) preenchido na aula: **q = 0,83**. Nota do meio dos QEF do Bruno, Ricardo e Rodrigo (`_<Nome>.xlsx`), FC2 = 25; justificação na coluna K.
 
 ## Plataforma multimédia na Web (projeto da teórica)
 
